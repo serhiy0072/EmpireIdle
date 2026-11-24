@@ -171,10 +171,13 @@ namespace EmpireIdle.Infrastructure.Auth
                 ExpiresAt = now.AddDays(_jwtSettings.RefreshTokenExpirationDays)
             });
 
+            // Читання — до коміту: збій тут після коміту «спалив» би новий refresh-токен, і повтор клієнта
+            // старим токеном спрацював би як reuse detected з відкликанням усіх сесій
+            var (playerId, serverId) = await GetPlayerAsync(user.Id);
+
             await _context.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
-            var (playerId, serverId) = await GetPlayerAsync(user.Id);
             var accessToken = GenerateAccessToken(user, playerId, serverId, now);
             return (accessToken, newRefreshToken, playerId);
         }
