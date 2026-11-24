@@ -654,7 +654,9 @@ app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();
-app.MapHub<GameHub>("/hubs/game");
+// Токен перевіряється лише на підключенні: без цього сокет із протухлим (чи вкраденим) JWT
+// жив би й отримував особисті події безкінечно. Обрив одразу при виході з акаунта — окрема задача
+app.MapHub<GameHub>("/hubs/game", options => options.CloseOnAuthenticationExpiration = true);
 
 app.Run();
 
