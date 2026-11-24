@@ -109,7 +109,12 @@
     "markedHere": "Marked by the leadership: offerings here give +{{bonus}}% coins and daily points.",
     "result": "+{{coins}} coins",
     "resultMarked": "+{{coins}} coins with the mark bonus",
-    "levelUp": "new level {{level}}!"
+    "levelUp": "new level {{level}}!",
+    "endless": {
+      "title": "Clan treasury",
+      "hint": "The tree is complete. Offerings here raise no levels but still give clan coins and count towards daily thresholds.",
+      "result": "+{{coins}} clan coins"
+    }
   },
   "shop": {
     "title": "Clan shop",

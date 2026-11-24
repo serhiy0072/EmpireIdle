@@ -9,6 +9,8 @@ import { refetchAtDue } from "./polling";
 export interface ClanTechnologyTarget {
   tier: number;
   node: string;
+  /** Ресурс підношення — лише для бездонної технології, у решти його задає вузол. */
+  resource?: string;
 }
 
 /**

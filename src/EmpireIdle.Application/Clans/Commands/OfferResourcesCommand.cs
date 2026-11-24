@@ -1,3 +1,4 @@
+using EmpireIdle.Domain.Services.Config;
 using EmpireIdle.Application.Clans.Services;
 using EmpireIdle.Application.Common;
 using EmpireIdle.Application.Common.Security;
@@ -12,8 +13,9 @@ namespace EmpireIdle.Application.Clans.Commands
     /// <summary>
     /// Підношення ресурсом у вибрану технологію (рішення 12.11): витрачає спробу й ресурс села.
     /// Ресурс і ціну задає сама технологія та її тір, ратуша гравця на ціну не впливає.
+    /// Бездонна технологія (Node = endless) ресурсу не має — його обирає гравець у Resource.
     /// </summary>
-    public record OfferResourcesCommand(Guid PlayerId, int Tier, string Node)
+    public record OfferResourcesCommand(Guid PlayerId, int Tier, string Node, string? Resource = null)
         : IRequest<ClanOfferingResult>, IPlayerScopedRequest, IIdempotentRequest;
 
     public sealed class OfferResourcesCommandHandler : IRequestHandler<OfferResourcesCommand, ClanOfferingResult>
@@ -43,10 +45,23 @@ namespace EmpireIdle.Application.Clans.Commands
             var clan = await _offerings.ClanOfAsync(request.PlayerId, cancellationToken);
             var research = await _offerings.ResearchOfAsync(clan, now, cancellationToken);
 
+            var endless = request.Node == ClanTechnologies.EndlessNode;
             var key = new TechnologyKey(request.Tier, request.Node);
-            var node = _offerings.AvailableNode(research, key);
-            var cost = _technologies.AttemptCost(request.Tier, node)
-                ?? throw new InvalidOperationException($"Clan technology {key} has no priced resource.");
+            TechnologyNodeConfig? node = null;
+            ResourceCost cost;
+
+            if (endless)
+            {
+                _offerings.RequireEndless(research);
+                cost = _technologies.EndlessCost(request.Resource ?? string.Empty)
+                    ?? throw new MalformedRequestException($"Resource '{request.Resource}' has no offering rate.");
+            }
+            else
+            {
+                node = _offerings.AvailableNode(research, key);
+                cost = _technologies.AttemptCost(request.Tier, node)
+                    ?? throw new InvalidOperationException($"Clan technology {key} has no priced resource.");
+            }
 
             var village = await _villages.RequireByPlayerAsync(request.PlayerId, cancellationToken);
 
@@ -56,8 +71,10 @@ namespace EmpireIdle.Application.Clans.Commands
             ledger.SpendAttempt(_technologies.MaxAttempts(research.Levels), TimeSpan.FromSeconds(offering.AttemptRechargeSeconds), now);
             village.ChargeCost([cost], now);
 
-            var result = await _offerings.RecordAsync(clan, research, ledger, request.PlayerId, key, node,
-                offering.PointsPerAttempt, now, cancellationToken);
+            var result = node is null
+                ? await _offerings.RecordEndlessAsync(clan, research, ledger, request.PlayerId, offering.PointsPerAttempt, now, cancellationToken)
+                : await _offerings.RecordAsync(clan, research, ledger, request.PlayerId, key, node,
+                    offering.PointsPerAttempt, now, cancellationToken);
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 

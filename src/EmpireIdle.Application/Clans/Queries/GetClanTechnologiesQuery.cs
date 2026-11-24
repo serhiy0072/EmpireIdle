@@ -68,7 +68,12 @@ namespace EmpireIdle.Application.Clans.Queries
                 TechnologyBonusTotals.Of(tree.Bonuses(research.Levels), _catalog.Config),
                 OfferingView(research, ledger, now),
                 DailyView(config, ledger, now),
-                await ContributorsAsync(clanId, now, cancellationToken));
+                await ContributorsAsync(clanId, now, cancellationToken),
+                new ClanEndlessView(
+                    _technologies.TreeComplete(research.Levels),
+                    tree.Tiers.Count,
+                    ClanTechnologies.EndlessNode,
+                    _technologies.EndlessResources.Select(_technologies.EndlessCost).OfType<ResourceCost>().ToList()));
         }
 
         private ClanTechnologyNodeView NodeView(ClanResearch research, int tier, TechnologyNodeConfig node)

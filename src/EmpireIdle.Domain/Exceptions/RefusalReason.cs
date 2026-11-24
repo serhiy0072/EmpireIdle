@@ -555,6 +555,9 @@
         /// <summary>Не вистачає кланових монет.</summary>
         public static readonly RefusalReason ClanTechNoCoins = new("clantech.noCoins", "need", "have");
 
+        /// <summary>Бездонна технологія відкривається лише вивченим деревом; до кнопки доходить друга вкладка чи кривий клієнт.</summary>
+        public static readonly RefusalReason ClanTechEndlessLocked = new("clantech.endlessLocked");
+
         /// <summary>Вичерпано ліміт цього предмета на період вітрини.</summary>
         public static readonly RefusalReason ClanTechShopLimit = new("clantech.shopLimit", "limit", "bought");
 

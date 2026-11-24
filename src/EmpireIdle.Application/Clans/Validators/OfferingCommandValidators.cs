@@ -1,3 +1,4 @@
+using EmpireIdle.Domain.Technologies;
 using EmpireIdle.Application.Clans.Commands;
 using FluentValidation;
 
@@ -10,6 +11,8 @@ namespace EmpireIdle.Application.Clans.Validators
             RuleFor(x => x.PlayerId).NotEmpty();
             RuleFor(x => x.Tier).InclusiveBetween(1, 100);
             RuleFor(x => x.Node).NotEmpty().MaximumLength(50);
+            // Бездонна технологія ресурсу не має — його обирає гравець
+            RuleFor(x => x.Resource).NotEmpty().MaximumLength(50).When(x => x.Node == ClanTechnologies.EndlessNode);
         }
     }
 

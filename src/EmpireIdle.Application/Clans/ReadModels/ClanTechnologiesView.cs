@@ -9,6 +9,7 @@ namespace EmpireIdle.Application.Clans.ReadModels
     /// </summary>
     /// <param name="Coins">Особисті кланові монети: лишаються при виході з клану.</param>
     /// <param name="MarkedTechnology">Вузол із міткою керівництва, «тір:вузол»; null — мітки немає.</param>
+    /// <param name="Endless">Бездонна технологія: чи відкрита й скільки коштує спроба кожним ресурсом.</param>
     /// <param name="MarkedBonus">Надбавка до монет і очок денних порогів за внесок у позначений вузол (0,5 = +50%).</param>
     public record ClanTechnologiesView(
         List<string> Tabs,
@@ -20,7 +21,15 @@ namespace EmpireIdle.Application.Clans.ReadModels
         List<TechnologyBonusView> Bonuses,
         ClanOfferingStateView Offering,
         ClanDailyContributionView Daily,
-        List<ClanContributorView> Contributors);
+        List<ClanContributorView> Contributors,
+        ClanEndlessView Endless);
+
+    /// <summary>
+    /// Бездонна технологія (рішення 24.11.2026): відкривається вивченим деревом і приймає підношення без кінця —
+    /// монети й внесок без рівнів. Node — ключ, яким у неї підносять (тір — останній).
+    /// </summary>
+    /// <param name="Costs">Ціна однієї спроби кожним ціненим ресурсом.</param>
+    public record ClanEndlessView(bool Available, int Tier, string Node, List<ResourceCost> Costs);
 
     /// <summary>
     /// Тір дерева. Тіри не залежать від рівня світу (рішення 12.11): вкладка тіру відкривається, коли кожен вузол

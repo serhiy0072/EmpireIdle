@@ -142,6 +142,39 @@ namespace EmpireIdle.Application.Clans.Services
                     await _settlement.SettleVillageAsync(member.PlayerId, utcNow, cancellationToken);
 
             var completed = research.Invest(key, points, _technologies, utcNow);
+            var reached = await CreditAsync(clan, ledger, playerId, coins, points, dailyPoints, utcNow, cancellationToken);
+
+            return new ClanOfferingResult(coins, ledger.Coins, research.LevelOf(key), research.ProgressOf(key),
+                completed.Select(c => c.Level).ToList(), marked, reached);
+        }
+
+        /// <summary>
+        /// Бездонна технологія відкрита лише вивченим деревом. Перевіряється до платежу, як і звичайний вузол.
+        /// </summary>
+        public void RequireEndless(ClanResearch research)
+        {
+            if (!_technologies.TreeComplete(research.Levels))
+                throw new RequirementNotMetException(RefusalReasons.ClanTechEndlessLocked,
+                    "The endless technology opens once the whole clan tree is researched.");
+        }
+
+        /// <summary>
+        /// Підношення в бездонну технологію: монети, внесок гравця й денні пороги — без очок у вузол,
+        /// без рівнів і без мітки керівництва.
+        /// </summary>
+        public async Task<ClanOfferingResult> RecordEndlessAsync(Clan clan, ClanResearch research, ClanOfferingLedger ledger,
+            Guid playerId, int points, DateTime utcNow, CancellationToken cancellationToken)
+        {
+            var coins = _technologies.RollCoins(_random, _technologies.Tree.Bonuses(research.Levels).Of(TechnologyStat.CoinBonus));
+            var reached = await CreditAsync(clan, ledger, playerId, coins, points, points, utcNow, cancellationToken);
+
+            return new ClanOfferingResult(coins, ledger.Coins, 0, 0, [], false, reached);
+        }
+
+        /// <summary>Те, що дає будь-яке підношення: монети, денні пороги, внесок гравця в клан і його активність.</summary>
+        private async Task<IReadOnlyList<int>> CreditAsync(Clan clan, ClanOfferingLedger ledger, Guid playerId, int coins,
+            int points, int dailyPoints, DateTime utcNow, CancellationToken cancellationToken)
+        {
             ledger.AddCoins(coins);
 
             // Пороги — за денною сумою гравця, а не внеском у клан: інакше перехід у інший клан дав би їх удруге
@@ -162,8 +195,7 @@ namespace EmpireIdle.Application.Clans.Services
             contribution.Add(points, utcNow);
             clan.RecordActivity(playerId, utcNow);
 
-            return new ClanOfferingResult(coins, ledger.Coins, research.LevelOf(key), research.ProgressOf(key),
-                completed.Select(c => c.Level).ToList(), marked, reached.Select(r => r.Points).ToList());
+            return reached.Select(r => r.Points).ToList();
         }
     }
 }

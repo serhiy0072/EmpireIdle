@@ -325,6 +325,7 @@ const TEXTS: { [K in RefusalKey]: (args: RefusalArgs, names: RefusalNames) => st
   "clantech.noAttempts": () => t("errors:refusal.clantech.noAttempts"),
   "clantech.gemLimit": ({ limit }) => t("errors:refusal.clantech.gemLimit", { limit }),
   "clantech.gemPriceChanged": ({ price }) => t("errors:refusal.clantech.gemPriceChanged", { price }),
+  "clantech.endlessLocked": () => t("errors:refusal.clantech.endlessLocked"),
   "clantech.noCoins": ({ need, have }) => t("errors:refusal.clantech.noCoins", { need, have }),
   "clantech.shopLimit": ({ limit, bought }) => t("errors:refusal.clantech.shopLimit", { limit, bought }),
   "clantech.shopItemGone": () => t("errors:refusal.clantech.shopItemGone"),

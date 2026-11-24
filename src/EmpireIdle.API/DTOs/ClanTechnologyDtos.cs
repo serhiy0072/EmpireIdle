@@ -3,7 +3,7 @@ using EmpireIdle.Domain.Technologies;
 namespace EmpireIdle.API.DTOs;
 
 /// <summary>Підношення ресурсом у вузол на тірі; ресурс і ціну задає сам вузол.</summary>
-public record OfferClanResourcesRequest(int Tier, string Node);
+public record OfferClanResourcesRequest(int Tier, string Node, string? Resource = null);
 
 /// <summary>Підношення за gems у вузол на тірі за ціною, яку клієнт показав гравцеві.</summary>
 public record OfferClanGemsRequest(int Tier, string Node, int ExpectedPrice);

@@ -36,7 +36,7 @@ namespace EmpireIdle.API.Controllers
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
         public async Task<ActionResult<ClanOfferingResult>> OfferResources(Guid playerId,
             [FromBody] OfferClanResourcesRequest request, CancellationToken cancellationToken)
-            => Ok(await _mediator.Send(new OfferResourcesCommand(playerId, request.Tier, request.Node), cancellationToken));
+            => Ok(await _mediator.Send(new OfferResourcesCommand(playerId, request.Tier, request.Node, request.Resource), cancellationToken));
 
         /// <summary>Підношення за gems у вибраний вузол за показаною ціною. Ідемпотентна за заголовком Idempotency-Key.</summary>
         [HttpPost("{playerId:guid}/offer-gems")]

@@ -249,7 +249,8 @@
       "noCoins": "Not enough clan coins: {{need}} needed, you have {{have}}",
       "shopLimit": "You've reached this item's limit: {{bought}} of {{limit}} bought",
       "shopItemGone": "This item is no longer on the shelf",
-      "shopPriceChanged": "The price changed: it's {{price}} coins now"
+      "shopPriceChanged": "The price changed: it's {{price}} coins now",
+      "endlessLocked": "The clan treasury opens once the whole technology tree is complete"
     }
   },
   "quoted": "{{name}}",

@@ -13167,6 +13167,34 @@
         },
         "additionalProperties": false
       },
+      "ClanEndlessView": {
+        "required": [
+          "available",
+          "costs",
+          "node",
+          "tier"
+        ],
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "tier": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "node": {
+            "type": "string"
+          },
+          "costs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResourceCost"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "ClanFreeItemView": {
         "required": [
           "claimed",
@@ -13937,6 +13965,7 @@
           "coins",
           "contributors",
           "daily",
+          "endless",
           "markedBonus",
           "nodes",
           "offering",
@@ -13992,6 +14021,9 @@
             "items": {
               "$ref": "#/components/schemas/ClanContributorView"
             }
+          },
+          "endless": {
+            "$ref": "#/components/schemas/ClanEndlessView"
           }
         },
         "additionalProperties": false
@@ -16376,6 +16408,10 @@
           },
           "node": {
             "type": "string"
+          },
+          "resource": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false

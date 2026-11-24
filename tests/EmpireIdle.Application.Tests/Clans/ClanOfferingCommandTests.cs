@@ -107,6 +107,79 @@ public class ClanOfferingCommandTests
 
     private long Resource(string key) => _village.Resources.Single(r => r.ResourceType == key).Amount;
 
+    /// <summary>Вивчає все дерево: кожен вузол кожного тіру до останнього рівня.</summary>
+    private void GivenTreeComplete()
+    {
+        foreach (var tier in _technologies.Tree.Tiers)
+            foreach (var node in _technologies.Tree.Nodes)
+                for (var level = 1; level <= node.Levels; level++)
+                    _target.Invest(new TechnologyKey(tier.Tier, node.Key), _technologies.Points(tier.Tier, node, level), _technologies, Now);
+    }
+
+    private static readonly TechnologyKey Endless = new(1, ClanTechnologies.EndlessNode);
+
+    private Task<ClanOfferingResult> OfferEndless(string resource)
+        => ResourcesHandler().Handle(new OfferResourcesCommand(PlayerId, Endless.Tier, Endless.Node, resource), CancellationToken.None);
+
+    /// <summary>Бездонна технологія закрита, поки дерево не вивчене: відмова до платежу.</summary>
+    [Fact]
+    public async Task OfferResources_ShouldRefuseTheEndlessTechnology_UntilTheTreeIsComplete()
+    {
+        var woodBefore = Resource(TestKeys.Wood);
+
+        var error = await Assert.ThrowsAsync<RequirementNotMetException>(() => OfferEndless(TestKeys.Wood));
+
+        Assert.Equal(RefusalReasons.ClanTechEndlessLocked.Key, error.Reason);
+        Assert.Equal(woodBefore, Resource(TestKeys.Wood));
+    }
+
+    /// <summary>
+    /// Вивчене дерево: бездонна технологія бере обраний ресурс за ціною останнього тіру й дає монети й внесок,
+    /// а рівнів і очок у дерево не додає.
+    /// </summary>
+    [Fact]
+    public async Task OfferResources_ShouldCreditCoinsAndContribution_WithoutLevels_ForTheEndlessTechnology()
+    {
+        GivenTreeComplete();
+        var levelsBefore = _target.Levels.Count;
+        ClanContribution? contribution = null;
+        await _offerings.AddContributionAsync(Arg.Do<ClanContribution>(c => contribution = c), Arg.Any<CancellationToken>());
+        var woodBefore = Resource(TestKeys.Wood);
+        var price = _technologies.EndlessCost(TestKeys.Wood)!.Amount;
+
+        var result = await OfferEndless(TestKeys.Wood);
+
+        Assert.Equal(woodBefore - price, Resource(TestKeys.Wood));
+        // Вивчене дерево включає й c_coins: +12% монет до кидка ×1
+        Assert.Equal(112, result.Coins);
+        Assert.Equal(0, result.Level);
+        Assert.Empty(result.LevelsCompleted);
+        Assert.Equal(levelsBefore, _target.Levels.Count);
+        Assert.Equal(10, contribution!.Total);
+    }
+
+    /// <summary>Ресурс без курсу підношень — кривий запит, а не відмова гравцю.</summary>
+    [Fact]
+    public async Task OfferResources_ShouldRejectAnUnpricedResource_ForTheEndlessTechnology()
+    {
+        GivenTreeComplete();
+
+        await Assert.ThrowsAsync<MalformedRequestException>(() => OfferEndless("mithril"));
+    }
+
+    /// <summary>Підношення за gems у бездонну технологію теж дає монети без рівнів.</summary>
+    [Fact]
+    public async Task OfferGems_ShouldCreditCoins_ForTheEndlessTechnology()
+    {
+        GivenTreeComplete();
+        GivenWallet(1_000);
+
+        var result = await OfferGems(Endless, _technologies.GemOfferingPrice(1));
+
+        Assert.Equal(112, result.Coins);
+        Assert.Empty(result.LevelsCompleted);
+    }
+
     [Fact]
     public async Task OfferResources_ShouldChargeTheNodesPrice_AndGivePointsContributionAndCoins()
     {

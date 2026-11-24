@@ -5,7 +5,7 @@ import { useCatalog } from "../../lib/queries/catalog";
 import { useMarkClanTechnology, useOfferClanGems, useOfferClanResources } from "../../lib/queries/clanTechnologies";
 import { effectLabel, effectValue, technologyKeyLabel, technologyTabName } from "../../lib/technologies";
 import { formatRemaining } from "../../lib/time";
-import { GameTabs } from "../game/GameUi";
+import { GameButton, GameTabs } from "../game/GameUi";
 import { TierTree } from "../research/TechnologyTree";
 import { RewardLine } from "../tower/TowerPanels";
 import ClanTechnologyDialog from "./ClanTechnologyDialog";
@@ -87,6 +87,49 @@ export default function ClanTechnologiesPanel({ playerId, view, now, canMark }: 
 
       <div className="!mt-0 space-y-6 rounded-b-xl bg-[#1d3b6f] px-2 py-4 text-white">
         {finished && <p className="rounded-lg bg-amber-500/35 px-3 py-2 text-sm text-amber-50">{t("technologies:clan.finished")}</p>}
+        {/* Бездонна технологія (рішення 24.11.2026): вивчене дерево далі приймає підношення — за монети й внесок */}
+        {view.endless.available && (
+          <section className="space-y-2 rounded-xl border border-amber-400/50 bg-amber-500/15 p-3 text-sm">
+            <h3 className="font-semibold text-amber-100">{t("technologies:clan.endless.title")}</h3>
+            <p className="text-slate-200">{t("technologies:clan.endless.hint")}</p>
+            <div className="flex flex-wrap gap-2">
+              {view.endless.costs.map((cost) => (
+                <GameButton
+                  key={cost.resource}
+                  variant="secondary"
+                  disabled={offer.isPending || offerGems.isPending || offering.attempts <= 0}
+                  onClick={() => {
+                    offerGems.reset();
+                    offer.mutate(
+                      { tier: view.endless.tier, node: view.endless.node, resource: cost.resource },
+                      { onSuccess: remember("endless") },
+                    );
+                  }}
+                >
+                  {formatNumber(cost.amount)} {catalog.resourceName(cost.resource)}
+                </GameButton>
+              ))}
+              {offering.gemPrice != null && (
+                <GameButton
+                  variant="accent"
+                  disabled={offer.isPending || offerGems.isPending}
+                  onClick={() => {
+                    offer.reset();
+                    offerGems.mutate(
+                      { tier: view.endless.tier, node: view.endless.node, expectedPrice: offering.gemPrice ?? 0 },
+                      { onSuccess: remember("endless") },
+                    );
+                  }}
+                >
+                  💎 {formatNumber(offering.gemPrice)}
+                </GameButton>
+              )}
+            </div>
+            {result?.key === "endless" && (
+              <p className="text-emerald-200">{t("technologies:clan.endless.result", { coins: formatNumber(result.value.coins) })}</p>
+            )}
+          </section>
+        )}
         {view.tiers.map((tier) => (
           <TierTree
             key={tier.tier}

@@ -42,11 +42,30 @@ namespace EmpireIdle.Domain.Technologies
         /// Ціна однієї спроби у вузол на тірі (рішення 12.11): база × множник тіру × курс ресурсу вузла,
         /// з округленням. Ратуша гравця на ціну не впливає. null — вузол не має ціненого ресурсу.
         /// </summary>
-        public ResourceCost? AttemptCost(int tier, TechnologyNodeConfig node)
+        public ResourceCost? AttemptCost(int tier, TechnologyNodeConfig node) => Cost(tier, node.Resource);
+
+        /// <summary>
+        /// Бездонна технологія (рішення 24.11.2026): одна на все дерево, відкривається, коли вивчене все дерево
+        /// на всіх тірах. Рівнів і ефектів не має — підношення в неї дає лише монети, внесок і денні пороги,
+        /// тож магазин клану не відмирає для найактивніших.
+        /// </summary>
+        public const string EndlessNode = "endless";
+
+        /// <summary>Чи вивчене все дерево: кожен вузол на кожному тірі на найвищому рівні.</summary>
+        public bool TreeComplete(IReadOnlyDictionary<string, int> levels)
+            => Tree.Tiers.All(tier => Tree.Nodes.All(node => TechnologyTree.LevelOf(levels, tier.Tier, node.Key) >= node.Levels));
+
+        /// <summary>Ціна спроби в бездонну технологію обраним ресурсом — як у вузла останнього тіру; null — ресурс без курсу.</summary>
+        public ResourceCost? EndlessCost(string resource) => Cost(Tree.Tiers.Count, resource);
+
+        /// <summary>Ресурси, якими можна підносити в бездонну технологію, — усі з курсом.</summary>
+        public IEnumerable<string> EndlessResources => _config.Offering.ResourceRates.Keys;
+
+        private ResourceCost? Cost(int tier, string? resource)
         {
             var offering = _config.Offering;
 
-            if (Tree.Tier(tier) is not { } tierConfig || node.Resource is not { } resource
+            if (Tree.Tier(tier) is not { } tierConfig || resource is null
                 || !offering.ResourceRates.TryGetValue(resource, out var rate))
                 return null;
 
