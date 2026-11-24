@@ -95,7 +95,7 @@ namespace EmpireIdle.Infrastructure.Persistence.Outbox
             return processed;
         }
 
-        private async Task<bool> ProcessesOneAsync(Guid id, CancellationToken cancellationToken)
+        internal async Task<bool> ProcessesOneAsync(Guid id, CancellationToken cancellationToken)
         {
             var now = _timeProvider.GetUtcNow().UtcDateTime;
             using var scope = _scopeFactory.CreateScope();
@@ -105,17 +105,25 @@ namespace EmpireIdle.Infrastructure.Persistence.Outbox
 
             await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
-            // SKIP LOCKED: паралельні інстанси не візьмуть те саме повідомлення
+            // SKIP LOCKED: паралельні інстанси не візьмуть те саме повідомлення. Умови пачки повторюються під замком:
+            // id збирались без блокування, і поки черга дійшла, інший інстанс міг уже записати невдачу й паузу
             var message = await context.OutboxMessages
                 .FromSqlRaw("""
                     SELECT * FROM "OutboxMessages"
-                    WHERE "Id" = {0} AND "ProcessedAt" IS NULL
+                    WHERE "Id" = {0} AND "ProcessedAt" IS NULL AND "Attempts" < {1}
+                      AND ("NextAttemptAt" IS NULL OR "NextAttemptAt" <= {2})
                     FOR UPDATE SKIP LOCKED
-                    """, id)
+                    """, id, _settings.MaxAttempts, now)
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (message is null)
                 return false;
+
+            // Невдача обробників відкочується лише до цієї точки: рядок повідомлення лишається заблокованим,
+            // і лічильник спроб пишеться під тим самим замком. Інакше між відкатом і записом невдачі інший
+            // інстанс устигав би взяти повідомлення повз паузу й MaxAttempts
+            const string publishing = "publishing";
+            await transaction.CreateSavepointAsync(publishing, cancellationToken);
 
             // Підписники читатимуть відфільтровані сутності — світ має бути той самий,
             // у якому подія сталася, а не той, у якому крутиться воркер
@@ -149,14 +157,34 @@ namespace EmpireIdle.Infrastructure.Persistence.Outbox
             {
                 // Відкат — і пуші, що встигли стати в чергу, не летять
                 notifications.Discard();
-                await transaction.RollbackAsync(CancellationToken.None);
 
                 // Зупинка сервера — не невдача події: спробу не рахуємо, наступний запуск візьме її знову
                 if (cancellationToken.IsCancellationRequested)
+                {
+                    await transaction.RollbackAsync(CancellationToken.None);
                     throw;
+                }
 
                 _logger.LogError(ex, "Failed to publish outbox message {MessageId} of type {Type}", id, message.Type);
-                await RecordFailureAsync(id, message.Attempts, ex.Message, now, cancellationToken);
+
+                try
+                {
+                    await transaction.RollbackToSavepointAsync(publishing, CancellationToken.None);
+                    context.ChangeTracker.Clear();
+                    await RecordFailureAsync(context, id, message.Attempts, ex.Message, now, CancellationToken.None);
+                    await transaction.CommitAsync(CancellationToken.None);
+                }
+                catch (Exception recordError)
+                {
+                    // Упав сам коміт — транзакції вже немає, точки збереження теж. Пишемо невдачу окремо, як раніше:
+                    // вікно гонки тут лишається, але це рідкісний шлях
+                    _logger.LogWarning(recordError, "Outbox message {MessageId}: recording the failure under the lock failed", id);
+                    await transaction.RollbackAsync(CancellationToken.None);
+
+                    using var retryScope = _scopeFactory.CreateScope();
+                    await RecordFailureAsync(retryScope.ServiceProvider.GetRequiredService<AppDbContext>(), id, message.Attempts,
+                        ex.Message, now, CancellationToken.None);
+                }
 
                 return false;
             }
@@ -170,17 +198,18 @@ namespace EmpireIdle.Infrastructure.Persistence.Outbox
             return TimeSpan.FromSeconds(Math.Min(seconds, settings.RetryMaxSeconds));
         }
 
-        /// <summary>Пише лічильник спроб і паузу окремою транзакцією — попередня вже відкотилась.</summary>
-        private async Task RecordFailureAsync(Guid id, int attemptsBefore, string error, DateTime now,
+        /// <summary>
+        /// Пише лічильник спроб і паузу. Зазвичай — у транзакції, що тримає замок рядка; оброблене повідомлення
+        /// не чіпає: невдача, записана поверх успіху іншого інстансу, повернула б його в чергу.
+        /// </summary>
+        private async Task RecordFailureAsync(AppDbContext context, Guid id, int attemptsBefore, string error, DateTime now,
             CancellationToken cancellationToken)
         {
-            using var scope = _scopeFactory.CreateScope();
-            var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var retryAt = now + RetryDelay(attemptsBefore + 1, _settings);
 
             await context.OutboxMessages
                 .IgnoreQueryFilters()
-                .Where(m => m.Id == id)
+                .Where(m => m.Id == id && m.ProcessedAt == null)
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(m => m.Attempts, m => m.Attempts + 1)
                     .SetProperty(m => m.NextAttemptAt, retryAt)
