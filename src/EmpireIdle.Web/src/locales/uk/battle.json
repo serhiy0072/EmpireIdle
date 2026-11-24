@@ -43,6 +43,7 @@
     "wave": "Хвиля {{wave}} з {{total}}",
     "auto": "Автобій",
     "leave": "Вийти",
+    "confirmLeave": "Точно вийти?",
     "team": "Команда",
     "enemies": "Вороги",
     "turn": "Хід: <b>{{name}}</b>",

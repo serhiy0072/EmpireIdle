@@ -73,7 +73,7 @@ function KeyChestCard({ chest, since, busy, onOpen }: CardProps) {
         </a>
       </div>
 
-      <LootboxOdds itemKey={chest.chestKey} since={since} />
+      <LootboxOdds itemKey={chest.chestKey} since={since} dark />
     </div>
   );
 }

@@ -278,7 +278,7 @@ export default function InventoryPage() {
           />
           {pickedItem.type === "weaponchest" && (
             <div className="px-1">
-              <WeaponChestContents itemKey={pickedItem.itemKey} />
+              <WeaponChestContents itemKey={pickedItem.itemKey} dark />
             </div>
           )}
           {pickedItem.type === "speedup" && (

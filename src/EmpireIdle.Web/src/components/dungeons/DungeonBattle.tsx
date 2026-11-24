@@ -7,6 +7,7 @@ import CombatantCard from "./CombatantCard";
 import DungeonRewardCard from "./DungeonRewardCard";
 import { latestError } from "../../lib/latestError";
 import { t } from "i18next";
+import { ConfirmButton } from "../game/GameUi";
 import { Trans } from "react-i18next";
 
 interface Props {
@@ -290,14 +291,14 @@ export default function DungeonBattle({ playerId, run, onFinished }: Props) {
           <button type="button" onClick={() => setFast((value) => !value)} className={button}>
             {fast ? "×2 ✓" : "×2"}
           </button>
-          <button
-            type="button"
-            onClick={() => abandon.mutate(state.runId, { onSuccess: onFinished })}
+          {/* Енергію за забіг уже списано — вихід двома кліками */}
+          <ConfirmButton
+            label={t("battle:run.leave")}
+            confirmLabel={t("battle:run.confirmLeave")}
+            onConfirm={() => abandon.mutate(state.runId, { onSuccess: onFinished })}
             disabled={abandon.isPending}
             className="rounded-lg border border-red-400/50 px-3 py-1 text-sm text-red-200 hover:bg-red-500/15 disabled:opacity-50"
-          >
-            {t("battle:run.leave")}
-          </button>
+          />
         </div>
       </div>
 

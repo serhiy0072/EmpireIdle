@@ -43,6 +43,7 @@
     "wave": "Wave {{wave}} of {{total}}",
     "auto": "Auto battle",
     "leave": "Leave",
+    "confirmLeave": "Leave for sure?",
     "team": "Team",
     "enemies": "Enemies",
     "turn": "Turn: <b>{{name}}</b>",

@@ -63,8 +63,8 @@ export default function ClanMembers({
           <tr>
             <th className="px-3 py-2">{t("social:members.player")}</th>
             <th className="px-3 py-2">{t("social:members.role")}</th>
-            <th className="px-3 py-2 text-right">{t("social:members.power")}</th>
-            <th className="px-3 py-2">{t("social:members.activity")}</th>
+            <th className="hidden px-3 py-2 text-right sm:table-cell">{t("social:members.power")}</th>
+            <th className="hidden px-3 py-2 sm:table-cell">{t("social:members.activity")}</th>
             <th className="px-3 py-2" />
           </tr>
         </thead>
@@ -110,8 +110,8 @@ export default function ClanMembers({
                     clanRoleName(member.roleKey, member.roleName)
                   )}
                 </td>
-                <td className="px-3 py-2 text-right text-slate-100">{compact(member.power)}</td>
-                <td className="px-3 py-2 text-sky-100/70">{since(member.lastActiveAt, now)}</td>
+                <td className="hidden px-3 py-2 text-right text-slate-100 sm:table-cell">{compact(member.power)}</td>
+                <td className="hidden px-3 py-2 text-sky-100/70 sm:table-cell">{since(member.lastActiveAt, now)}</td>
                 <td className="space-x-1 whitespace-nowrap px-3 py-2 text-right">
                   {isLeader && !me && (
                     <ConfirmButton

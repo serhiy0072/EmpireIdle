@@ -36,13 +36,32 @@ interface OddsProps {
   itemKey: string;
   /** Відкриттів поспіль без позиції гарантії; undefined — лічильник ще не приїхав. */
   since?: number;
+  /** Панель на темній картці (крамниця, скрині з ключами). */
+  dark?: boolean;
 }
 
 /**
  * Шанси скрині (GDD §9.12): розкриття обов'язкове, тож показуємо рівно ту таблицю, з якою кидає сервер.
  * Позиції гарантії позначені, а над таблицею — скільки до неї лишилось.
  */
-export function LootboxOdds({ itemKey, since }: OddsProps) {
+/** Кольори панелей шансів і вмісту: вони стоять і на світлих картках скринь, і на темних екранах. */
+const LIGHT = {
+  link: "text-sky-700",
+  muted: "text-slate-500",
+  text: "text-slate-700",
+  list: "divide-slate-100 border-slate-200",
+  pity: "text-amber-700",
+};
+const DARK = {
+  link: "text-sky-200",
+  muted: "text-sky-100/70",
+  text: "text-slate-100",
+  list: "divide-[#335c9a] border-[#335c9a]",
+  pity: "text-amber-200",
+};
+
+export function LootboxOdds({ itemKey, since, dark = false }: OddsProps) {
+  const tone = dark ? DARK : LIGHT;
   const catalog = useCatalog();
   const [open, setOpen] = useState(false);
   const box = catalog.lootbox(itemKey);
@@ -54,10 +73,10 @@ export function LootboxOdds({ itemKey, since }: OddsProps) {
   return (
     <div className="mt-2 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => setOpen(!open)} className="text-sky-700 hover:underline">
+        <button type="button" onClick={() => setOpen(!open)} className={`${tone.link} hover:underline`}>
           {open ? t("items:lootbox.hideOdds") : t("items:lootbox.odds")}
         </button>
-        {box.rolls > 1 && <span className="text-xs text-slate-500">{t("items:lootbox.rolls", { count: box.rolls })}</span>}
+        {box.rolls > 1 && <span className={`text-xs ${tone.muted}`}>{t("items:lootbox.rolls", { count: box.rolls })}</span>}
         {box.pityWithin > 0 && (
           <span className="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-800">
             {left === null ? t("items:lootbox.pityWithin", { count: box.pityWithin }) : t("items:lootbox.pityIn", { count: left })}
@@ -66,14 +85,14 @@ export function LootboxOdds({ itemKey, since }: OddsProps) {
       </div>
 
       {open && (
-        <ul className="mt-2 divide-y divide-slate-100 rounded-lg border border-slate-200">
+        <ul className={`mt-2 divide-y rounded-lg border ${tone.list}`}>
           {box.entries.map((entry, index) => (
             <li key={index} className="flex items-center justify-between gap-2 px-2 py-1">
-              <span className="text-slate-700">
+              <span className={tone.text}>
                 {rewardName(catalog, entry.type, entry.key)} ×{formatNumber(entry.amount)}
-                {entry.pity && <span className="ml-1 text-xs text-amber-700">{t("items:lootbox.pity")}</span>}
+                {entry.pity && <span className={`ml-1 text-xs ${tone.pity}`}>{t("items:lootbox.pity")}</span>}
               </span>
-              <span className="tabular-nums text-slate-500">{entry.chance}%</span>
+              <span className={`tabular-nums ${tone.muted}`}>{entry.chance}%</span>
             </li>
           ))}
         </ul>
@@ -86,7 +105,9 @@ export function LootboxOdds({ itemKey, since }: OddsProps) {
  * Вміст скрині зброї: чиї шматки зброї вона дає. Шматки лягають на героя, якого гравець обирає
  * на його картці, тож тут лише перелік трійки й кількість за скриню.
  */
-export function WeaponChestContents({ itemKey }: { itemKey: string }) {
+/** dark — панель на темній картці (крамниця, рюкзак); інакше — на світлій. */
+export function WeaponChestContents({ itemKey, dark = false }: { itemKey: string; dark?: boolean }) {
+  const tone = dark ? DARK : LIGHT;
   const catalog = useCatalog();
   const [open, setOpen] = useState(false);
   const chest = catalog.item(itemKey);
@@ -95,16 +116,16 @@ export function WeaponChestContents({ itemKey }: { itemKey: string }) {
 
   return (
     <div className="mt-2 text-sm">
-      <button type="button" onClick={() => setOpen(!open)} className="text-sky-700 hover:underline">
+      <button type="button" onClick={() => setOpen(!open)} className={`${tone.link} hover:underline`}>
         {open ? t("items:lootbox.hideContents") : t("items:lootbox.contents")}
       </button>
 
       {open && (
-        <ul className="mt-2 divide-y divide-slate-100 rounded-lg border border-slate-200">
+        <ul className={`mt-2 divide-y rounded-lg border ${tone.list}`}>
           {chest.weaponHeroes.map((heroKey) => (
             <li key={heroKey} className="flex items-center justify-between gap-2 px-2 py-1">
-              <span className="text-slate-700">{t("items:lootbox.weapon", { hero: catalog.heroName(heroKey) })}</span>
-              <span className="tabular-nums text-slate-500">{t("items:lootbox.weaponPick", { count: chest.weaponShards ?? 1 })}</span>
+              <span className={tone.text}>{t("items:lootbox.weapon", { hero: catalog.heroName(heroKey) })}</span>
+              <span className={`tabular-nums ${tone.muted}`}>{t("items:lootbox.weaponPick", { count: chest.weaponShards ?? 1 })}</span>
             </li>
           ))}
         </ul>

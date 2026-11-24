@@ -193,7 +193,7 @@ export default function AppLayout() {
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <main className={fullBleed ? "h-full" : "mx-auto h-full max-w-5xl px-4 py-4"}>
+        <main className={fullBleed ? "h-full" : "mx-auto h-full max-w-5xl px-4 pb-16 pt-4"}>
           {/* Перехід на іншу адресу скидає впалий екран: навігація лишається живою. Здорова сторінка при цьому
               не перемонтовується, тож вкладки всередині неї (/clan/shop) не стирають її стан */}
           <ErrorBoundary resetKey={location.pathname}>

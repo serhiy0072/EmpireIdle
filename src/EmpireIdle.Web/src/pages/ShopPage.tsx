@@ -64,8 +64,8 @@ function Offer({ offer, gems, busy, pitySince, onBuy }: OfferProps) {
 
       {offer.description !== "" && <p className="mt-2 text-sm text-slate-200">{offer.description}</p>}
 
-      {offer.type === "lootbox" && <LootboxOdds itemKey={offer.itemKey} since={pitySince} />}
-      {offer.type === "weaponchest" && <WeaponChestContents itemKey={offer.itemKey} />}
+      {offer.type === "lootbox" && <LootboxOdds itemKey={offer.itemKey} since={pitySince} dark />}
+      {offer.type === "weaponchest" && <WeaponChestContents itemKey={offer.itemKey} dark />}
 
       <div className="mt-3 flex items-center gap-2">
         {offer.maxPerPurchase > 1 && (
