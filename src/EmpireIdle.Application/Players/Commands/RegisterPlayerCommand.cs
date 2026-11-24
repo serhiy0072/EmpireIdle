@@ -72,12 +72,15 @@ namespace EmpireIdle.Application.Players.Commands
 
         public async Task<Guid> Handle(RegisterPlayerCommand request, CancellationToken cancellationToken)
         {
+            // До створення акаунта: у закритий світ не пускаємо, і обліковий запис без гравця не лишається
+            var serverId = await PickServerAsync(cancellationToken);
+
             await _unitOfWork.BeginTransactionAsync(cancellationToken);
 
             try
             {
                 var userId = await _accounts.CreateAsync(request.UserName, request.Email, request.Password, cancellationToken);
-                var playerId = await CreatePlayerAsync(request, userId, cancellationToken);
+                var playerId = await CreatePlayerAsync(request, userId, serverId, cancellationToken);
 
                 await _unitOfWork.CommitTransactionAsync(cancellationToken);
 
@@ -90,13 +93,33 @@ namespace EmpireIdle.Application.Players.Commands
             }
         }
 
-        private async Task<Guid> CreatePlayerAsync(RegisterPlayerCommand request, string userId, CancellationToken cancellationToken)
+        /// <summary>
+        /// Світ для новачка: типовий, а коли той закрив реєстрацію (заповнився) — перший активний, що ще приймає.
+        /// Реєстрація анонімна — світ береться з конфіга й стану світів, а не з токена.
+        /// </summary>
+        private async Task<int> PickServerAsync(CancellationToken cancellationToken)
+        {
+            var config = _catalog.Config;
+
+            foreach (var id in config.ActiveServerIds.Prepend(config.DefaultServerId).Distinct())
+            {
+                var server = await _serverRepository.GetByIdAsync(id, cancellationToken);
+
+                // Рядка світу ще немає (свіжа база) — світ відкритий: закрити його може лише еволюція світу
+                if (server is null || server.AcceptsNewPlayers)
+                    return id;
+            }
+
+            throw new RequirementNotMetException(RefusalReasons.AuthRegistrationClosed,
+                "Every active server has closed registration.");
+        }
+
+        private async Task<Guid> CreatePlayerAsync(RegisterPlayerCommand request, string userId, int serverId,
+            CancellationToken cancellationToken)
         {
             var now = _timeProvider.GetUtcNow().UtcDateTime;
             var email = request.Email.Trim().ToLowerInvariant();
 
-            // Реєстрація анонімна — світ береться з конфіга, а не з токена
-            var serverId = _catalog.Config.DefaultServerId;
             _serverContext.UseServer(serverId);
 
             var playerId = Guid.NewGuid();

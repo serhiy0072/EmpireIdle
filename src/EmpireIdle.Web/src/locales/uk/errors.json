@@ -1,5 +1,8 @@
 {
   "refusal": {
+    "auth": {
+      "registrationClosed": "Реєстрацію закрито: усі світи заповнені. Спробуйте пізніше — відкриється новий світ"
+    },
     "common": {
       "buildingRequired": "Потрібна будівля «{{building}}»",
       "buildingLevelRequired": "Потрібна «{{building}}» {{level}} рівня"

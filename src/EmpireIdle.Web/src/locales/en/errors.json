@@ -12,6 +12,9 @@
     "failed": "Couldn't create the account — check the details and try again"
   },
   "refusal": {
+    "auth": {
+      "registrationClosed": "Registration is closed: every world is full. Try again later — a new world will open"
+    },
     "speedup": {
       "atFloor": "{{seconds}} s or less to go — too late to speed up, just wait",
       "done": "Already finished — nothing to speed up"

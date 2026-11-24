@@ -90,6 +90,7 @@ function registrationText(codes: string): string {
 const TEXTS: { [K in RefusalKey]: (args: RefusalArgs, names: RefusalNames) => string } = {
   // ---------- Акаунт ----------
   "auth.registrationRejected": ({ codes }) => registrationText(String(codes)),
+  "auth.registrationClosed": () => t("errors:refusal.auth.registrationClosed"),
 
   // ---------- Спільні ----------
   "common.buildingRequired": ({ building }, n) => t("errors:refusal.common.buildingRequired", { building: n.buildingName(String(building)) }),

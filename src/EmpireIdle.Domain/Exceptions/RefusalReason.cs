@@ -72,6 +72,9 @@
         /// <summary>Identity відхилив реєстрацію; codes — його коди через кому, текст за кожним дає клієнт.</summary>
         public static readonly RefusalReason AuthRegistrationRejected = new("auth.registrationRejected", "codes");
 
+        /// <summary>Усі активні світи закрили реєстрацію (заповнились) — новачка нікуди поселити.</summary>
+        public static readonly RefusalReason AuthRegistrationClosed = new("auth.registrationClosed");
+
         // ---------- Село й будівлі ----------
 
         public static readonly RefusalReason VillageAlreadyThere = new("village.alreadyThere");

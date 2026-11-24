@@ -90,13 +90,14 @@ public class RegisterPlayerCommandTests
         }
     };
 
-    private RegisterPlayerCommandHandler Handler()
+    private RegisterPlayerCommandHandler Handler(Action<GameConfig>? tweak = null)
     {
         var config = Config();
+        tweak?.Invoke(config);
         var geometry = new WorldGeometry(config.Map);
         var terrain = new TerrainGenerator(config.Map);
 
-        _servers.GetLevelAsync(1, Arg.Any<CancellationToken>()).Returns(1);
+        _servers.GetLevelAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(1);
         _map.IsOccupiedAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(false);
 
@@ -115,6 +116,35 @@ public class RegisterPlayerCommandTests
 
     private static RegisterPlayerCommand Create(string email = "Player@Example.COM") =>
         new("Serhiy", email, "Password123");
+
+    /// <summary>Типовий світ закрив реєстрацію — новачок іде в наступний активний, що ще приймає.</summary>
+    [Fact]
+    public async Task Handle_ShouldRegisterInTheNextOpenServer_WhenTheDefaultOneIsClosed()
+    {
+        var closed = new Server(1, "Перший", Now.AddDays(-30));
+        closed.CloseRegistration(Now.AddDays(-1));
+        _servers.GetByIdAsync(1, Arg.Any<CancellationToken>()).Returns(closed);
+        _servers.GetByIdAsync(2, Arg.Any<CancellationToken>()).Returns(new Server(2, "Другий", Now.AddDays(-1)));
+
+        await Handler(config => config.ActiveServerIds = [1, 2]).Handle(Create(), CancellationToken.None);
+
+        await _players.Received(1).AddAsync(Arg.Is<Player>(player => player.ServerId == 2), Arg.Any<CancellationToken>());
+        _serverContext.Received().UseServer(2);
+    }
+
+    /// <summary>Усі світи закриті — відмова з причиною, і акаунт навіть не створюється.</summary>
+    [Fact]
+    public async Task Handle_ShouldRefuse_WhenEveryActiveServerIsClosed()
+    {
+        var closed = new Server(1, "Перший", Now.AddDays(-30));
+        closed.CloseRegistration(Now.AddDays(-1));
+        _servers.GetByIdAsync(1, Arg.Any<CancellationToken>()).Returns(closed);
+
+        var error = await Assert.ThrowsAsync<RequirementNotMetException>(() => Handler().Handle(Create(), CancellationToken.None));
+
+        Assert.Equal(RefusalReasons.AuthRegistrationClosed.Key, error.Reason);
+        await _accounts.DidNotReceive().CreateAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
 
     /// <summary>Створює гравця, село, гаманець, гарнізон і займає клітину — одним SaveChanges.</summary>
     [Fact]
