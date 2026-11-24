@@ -22,13 +22,17 @@ export function useInventory(playerId: string): UseQueryResult<InventoryResponse
 const GAME_PICKED_CELL_ATTEMPTS = 3;
 
 /** Один запит «використати»: щонайбільше стільки штук, скільки приймає сервер (каталог, limits.maxItemsPerUse). */
-async function applyOnce(playerId: string, input: UseItemRequest): Promise<void> {
+/** repeat — не перша пачка одного «використати всі»: тіло те саме, але це новий запит. */
+async function applyOnce(playerId: string, input: UseItemRequest, repeat: boolean): Promise<void> {
   // Клітину обирає гра (випадковий, до лідера): двох одночасних гравців на одну клітину розводить
   // індекс мапи — другий отримує 409, а повтор із новим ключем дістане наступну вільну (GDD §8.9).
   // Відмова відкочує команду цілком, тож повтор нічого не списує вдруге
   for (let attempt = 1; ; attempt++) {
     try {
-      return await api<void>(`/api/inventory/${playerId}/use`, { method: "POST", body: input, idempotent: true });
+      // Перший виклик склеюється з подвійним кліком; повтор після 409 і наступні пачки мають те саме тіло,
+      // але це окремі запити — їх не склеюємо
+      const distinct = repeat || attempt > 1;
+      return await api<void>(`/api/inventory/${playerId}/use`, { method: "POST", body: input, idempotent: true, distinct });
     } catch (error: unknown) {
       const cellTaken = input.targetX == null && isApiError(error) && error.is("AlreadyExists");
 
@@ -46,7 +50,7 @@ export function useUseItem(playerId: string) {
     mutationFn: async (input: UseItemRequest) => {
       // «Усі» — весь стек (рішення 22.10.2026): понад стелю сервера — кількома запитами поспіль
       for (let left = input.count; left > 0; left -= maxPerRequest) {
-        await applyOnce(playerId, { ...input, count: Math.min(left, maxPerRequest) });
+        await applyOnce(playerId, { ...input, count: Math.min(left, maxPerRequest) }, left !== input.count);
       }
     },
     onSuccess: () => {
