@@ -52,12 +52,20 @@ namespace EmpireIdle.Infrastructure.Persistence
             if (_transaction is null)
                 throw new InvalidOperationException("No transaction to commit.");
 
-            await _transaction.CommitAsync(cancellationToken);
-            await _transaction.DisposeAsync();
-            _transaction = null;
+            // Невдалий коміт теж закриває транзакцію: інакше відкат у catch викликача кинув би свій виняток
+            // і сховав би справжню причину. Після цього RollbackTransactionAsync бачить null і нічого не робить
+            try
+            {
+                await _transaction.CommitAsync(cancellationToken);
+            }
+            finally
+            {
+                await _transaction.DisposeAsync();
+                _transaction = null;
+            }
         }
 
-        //// <inheritdoc/>
+        /// <inheritdoc/>
         public async Task RollbackTransactionAsync(CancellationToken cancellationToken = default)
         {
             if (_transaction is null)
