@@ -197,8 +197,8 @@ export default function DungeonBattle({ playerId, run, onFinished }: Props) {
   }, [auto, fast, finished, heroTurn, state, act]);
 
   // Правило ліній: поки жива передня лінія, задню дістають лише вміння,
-  // що її ігнорують. Провокація перебиває лінію: поки живий провокатор, бити
-  // можна лише його. Рахуємо те саме, що й BattleEngine.CanTarget, аби не
+  // що її ігнорують. Провокація перебиває лінію для звичайного удару: поки живий провокатор, бити
+  // можна лише його; вміння обирає ціль саме, як у бою вежі. Рахуємо те саме, що й BattleEngine.CanTarget, аби не
   // пропонувати цілі, за які сервер однаково відмовить
   const frontAlive = useMemo(
     () => enemies.some((enemy) => enemy.line === "Front" && enemy.health > 0),
@@ -211,10 +211,11 @@ export default function DungeonBattle({ playerId, run, onFinished }: Props) {
   );
 
   const reachable = useCallback(
-    (combatant: CombatantView, ignoresLine: boolean) => {
+    /** ability — вміння, яким б'ють; null — звичайний удар. */
+    (combatant: CombatantView, ability: { ignoresLine: boolean } | null) => {
       if (combatant.health <= 0) return false;
-      if (ignoresLine) return true;
-      if (taunting.length > 0) return taunting.some((enemy) => enemy.index === combatant.index);
+      if (ability?.ignoresLine === true) return true;
+      if (ability === null && taunting.length > 0) return taunting.some((enemy) => enemy.index === combatant.index);
       return !frontAlive || combatant.line === "Front";
     },
     [frontAlive, taunting],
@@ -236,7 +237,7 @@ export default function DungeonBattle({ playerId, run, onFinished }: Props) {
       return readyAbilities.some((ability) => ability.target === "SingleAlly");
 
     return (
-      reachable(combatant, false) ||
+      reachable(combatant, null) ||
       readyAbilities.some((ability) => ability.ignoresLine && ability.target === "SingleEnemy")
     );
   };
@@ -248,7 +249,7 @@ export default function DungeonBattle({ playerId, run, onFinished }: Props) {
     if (ability.target === "SingleAlly") return target !== null && target.side === "Heroes" && target.health > 0;
 
     if (ability.target === "SingleEnemy")
-      return target !== null && target.side === "Enemies" && reachable(target, ability.ignoresLine);
+      return target !== null && target.side === "Enemies" && reachable(target, ability);
 
     return true;
   };
@@ -346,7 +347,7 @@ export default function DungeonBattle({ playerId, run, onFinished }: Props) {
             <button
               type="button"
               onClick={() => void act(false, null, targetIndex)}
-              disabled={turn.isPending || target === null || target.side !== "Enemies" || !reachable(target, false)}
+              disabled={turn.isPending || target === null || target.side !== "Enemies" || !reachable(target, null)}
               className="rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-500 disabled:opacity-50"
             >
               {t("battle:run.attack")}

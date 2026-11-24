@@ -177,6 +177,24 @@ public class BattleEngineTests
         Assert.False(BattleEngine.CanTarget(taunted, taunted.Combatants[0], null, 1));
     }
 
+    /// <summary>Як у вежі: провокація тягне лише звичайні удари, вміння обирає ціль за правилом ліній.</summary>
+    [Fact]
+    public void CanTarget_ShouldLetAnAbilityIgnoreTheTaunter()
+    {
+        var state = State(Hero(0), Enemy(1, BattleLine.Front), Enemy(2, BattleLine.Back));
+        var taunted = state with
+        {
+            Combatants =
+            [
+                state.Combatants[0],
+                state.Combatants[1],
+                state.Combatants[2] with { Statuses = [new BattleStatus { Kind = BattleStatusKind.Taunt, Magnitude = 0, TurnsLeft = 2 }] },
+            ],
+        };
+
+        Assert.True(BattleEngine.CanTarget(taunted, taunted.Combatants[0], Strike(), 1));
+    }
+
     // ---------- Законність ходу ----------
 
     /// <summary>Правило ліній живе в рушії: хід у тил повз живу передню лінію не виконується.</summary>
@@ -574,6 +592,20 @@ public class BattleEngineTests
 
         var result = Engine().Execute(state, 0, new BattleAction(null, 1));
 
+        Assert.True(result.State.Combatants[0].Health > 200);
+    }
+
+    /// <summary>Як у вежі: удар у щит теж лікує вампіра — вампіризм п'є з удару до щита.</summary>
+    [Fact]
+    public void Execute_Lifesteal_ShouldDrainAHitThatTheShieldAbsorbs()
+    {
+        var vampire = Hero(0, unique: new Dictionary<DungeonStat, double> { [DungeonStat.Lifesteal] = 0.5 }) with { Health = 200 };
+        var shielded = Enemy(1) with { ShieldPoints = 100_000 };
+        var state = State(vampire, shielded);
+
+        var result = Engine().Execute(state, 0, new BattleAction(null, 1));
+
+        Assert.Equal(shielded.Health, result.State.Combatants[1].Health);
         Assert.True(result.State.Combatants[0].Health > 200);
     }
 

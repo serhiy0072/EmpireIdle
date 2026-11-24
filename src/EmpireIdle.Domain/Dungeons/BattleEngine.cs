@@ -158,13 +158,17 @@ namespace EmpireIdle.Domain.Dungeons
             if (ability?.IgnoresLine == true)
                 return true;
 
-            // Провокація перебиває лінію: саме для цього її й беруть
-            var taunting = state.Combatants
-                .Where(c => c.Side == target.Side && c.IsAlive && c.Statuses.Any(s => s.Kind == BattleStatusKind.Taunt))
-                .ToList();
+            // Провокація перетягує на себе звичайні удари й перебиває для них лінію. Вміння ціль обирають самі —
+            // так само, як у бою вежі (рішення 24.11.2026: правила вежі для обох рушіїв)
+            if (ability is null)
+            {
+                var taunting = state.Combatants
+                    .Where(c => c.Side == target.Side && c.IsAlive && c.Statuses.Any(s => s.Kind == BattleStatusKind.Taunt))
+                    .ToList();
 
-            if (taunting.Count > 0)
-                return taunting.Any(c => c.Index == targetIndex);
+                if (taunting.Count > 0)
+                    return taunting.Any(c => c.Index == targetIndex);
+            }
 
             var frontAlive = state.Combatants.Any(c => c.Side == target.Side && c.IsAlive && c.Line == BattleLine.Front);
 
@@ -458,10 +462,13 @@ namespace EmpireIdle.Domain.Dungeons
             var lifesteal = Math.Min(_config.MaxLifesteal, actor.UniqueStats.GetValueOrDefault(DungeonStat.Lifesteal));
             var healed = 0.0;
 
-            if (lifesteal > 0 && damage > 0)
+            // Вампіризм п'є з удару до щита, як у бою вежі: удар у щит теж лікує (рішення 24.11.2026)
+            var drained = raw;
+
+            if (lifesteal > 0 && drained > 0)
             {
                 // У лог — реально вилікуване: понад стелю здоров'я нічого не додається, як і в realtime-бою
-                healed = Math.Max(0, Math.Min(actor.MaxHealth - combatants[actorIndex].Health, Math.Round(damage * lifesteal, 1)));
+                healed = Math.Max(0, Math.Min(actor.MaxHealth - combatants[actorIndex].Health, Math.Round(drained * lifesteal, 1)));
                 combatants[actorIndex] = combatants[actorIndex] with
                 {
                     Health = combatants[actorIndex].Health + healed,
