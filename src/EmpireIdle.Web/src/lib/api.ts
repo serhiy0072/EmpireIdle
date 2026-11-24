@@ -15,6 +15,11 @@ export interface RequestOptions {
    */
   idempotent?: boolean;
   signal?: AbortSignal;
+  /**
+   * Окремий намір, хоч тіло й однакове: пачки одного «використати всі» чи повтор після відмови.
+   * Такий виклик не склеюється з попереднім однаковим.
+   */
+  distinct?: boolean;
 }
 
 /** Одна ротація на всіх: шість паралельних 401 не мають зробити шість рефрешів. */
@@ -86,7 +91,7 @@ const recentCommands = new Map<string, Promise<unknown>>();
  * склеюємо: скасування одного виклику не має зачепити інший.
  */
 export function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  if (options.idempotent !== true || options.signal !== undefined) {
+  if (options.idempotent !== true || options.signal !== undefined || options.distinct === true) {
     return execute<T>(path, options);
   }
 
@@ -98,12 +103,12 @@ export function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const command = execute<T>(path, options);
   recentCommands.set(intent, command);
 
-  const forget = () =>
-    window.setTimeout(() => {
-      if (recentCommands.get(intent) === command) recentCommands.delete(intent);
-    }, SAME_INTENT_WINDOW_MS);
+  const drop = () => {
+    if (recentCommands.get(intent) === command) recentCommands.delete(intent);
+  };
 
-  command.then(forget, forget);
+  // Успіх тримаємо вікно подвійного кліку; відмову — ні: повтор після неї має піти на сервер
+  command.then(() => window.setTimeout(drop, SAME_INTENT_WINDOW_MS), drop);
   return command;
 }
 
@@ -238,8 +243,13 @@ async function rotateUnlocked(stale: string | null): Promise<boolean> {
   });
 
   // Сесію гасить лише відмова самого токена. 502 під час викладки, 429 чи 500 — збій сервера:
-  // токен ще чинний, тож запит падає помилкою, а гравець лишається в грі й повторить пізніше
-  if (response.status === 400 || response.status === 401 || response.status === 403) return false;
+  // токен ще чинний, тож запит падає помилкою, а гравець лишається в грі й повторить пізніше.
+  // Гасимо тут, а не у викликача: SignalR інакше пробував би мертвий токен кожні 30 с безкінечно,
+  // а звичайний запит — ротував би вдруге
+  if (response.status === 400 || response.status === 401 || response.status === 403) {
+    setSession(null);
+    return false;
+  }
 
   if (!response.ok) throw new ApiError(response.status, { status: response.status });
 
