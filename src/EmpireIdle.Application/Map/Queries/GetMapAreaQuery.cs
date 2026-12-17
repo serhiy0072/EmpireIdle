@@ -43,29 +43,37 @@ namespace EmpireIdle.Application.Map.Queries
             if (request.Radius < 0 || request.Radius > MaxRadius)
                 throw new ArgumentOutOfRangeException(nameof(request.Radius), $"Radius must be between 0 and {MaxRadius}.");
 
-            var (minX, minY) = (request.CenterX - request.Radius, request.CenterY - request.Radius);
-            var (maxX, maxY) = (request.CenterX + request.Radius, request.CenterY + request.Radius);
+            var (minX, minY) = ((int)Math.Max(int.MinValue, (long)request.CenterX - request.Radius), (int)Math.Max(int.MinValue, (long)request.CenterY - request.Radius));
+            var (maxX, maxY) = ((int)Math.Min(int.MaxValue, (long)request.CenterX + request.Radius), (int)Math.Min(int.MaxValue, (long)request.CenterY + request.Radius));
 
             var serverId = _serverContext.ServerId;
             var occupants = await OccupantsAsync(serverId, minX, minY, maxX, maxY, cancellationToken);
             var camps = await _marchRepository.GetCampsInAreaAsync(minX, minY, maxX, maxY, cancellationToken);
 
-            return new MapAreaView(minX, minY, maxX, maxY, Terrain(serverId, minX, minY, maxX, maxY), occupants, camps);
+            return new MapAreaView(minX, minY, maxX, maxY, Terrain(serverId, minX, minY, maxX, maxY, cancellationToken), occupants, camps);
         }
 
-        private List<MapTerrainTile> Terrain(int serverId, int minX, int minY, int maxX, int maxY)
+        private List<MapTerrainTile> Terrain(int serverId, int minX, int minY, int maxX, int maxY,
+            CancellationToken cancellationToken)
         {
-            var tiles = new List<MapTerrainTile>();
+            var map = _catalog.Config.Map;
+            minX = Math.Max(0, minX);
+            minY = Math.Max(0, minY);
+            maxX = Math.Min(map.Width - 1, maxX);
+            maxY = Math.Min(map.Height - 1, maxY);
+            if (minX > maxX || minY > maxY)
+                return [];
 
+            var tiles = new List<MapTerrainTile>((maxX - minX + 1) * (maxY - minY + 1));
             for (var x = minX; x <= maxX; x++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
                 for (var y = minY; y <= maxY; y++)
                 {
-                    if (!_terrain.IsInBounds(x, y))
-                        continue;
-
                     var cell = _terrain.GetTerrain(serverId, x, y);
                     tiles.Add(new MapTerrainTile(x, y, cell.Type, cell.Passable, cell.Habitable));
                 }
+            }
 
             return tiles;
         }

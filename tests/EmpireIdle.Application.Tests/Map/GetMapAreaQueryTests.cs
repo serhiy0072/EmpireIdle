@@ -156,6 +156,21 @@ public class GetMapAreaQueryTests
         Assert.All(area.Terrain, t => Assert.Equal(TestKeys.Terrain, t.Type));
     }
 
+    [Theory]
+    [InlineData(int.MaxValue, 1, int.MaxValue - 1, int.MaxValue)]
+    [InlineData(int.MinValue, 1, int.MinValue, int.MinValue + 1)]
+    [InlineData(int.MaxValue, 0, int.MaxValue, int.MaxValue)]
+    public async Task Handle_ShouldBoundExtremeCoordinates(int center, int radius, int min, int max)
+    {
+        _map.GetAreaAsync(1, min, min, max, max, Arg.Any<CancellationToken>()).Returns([]);
+        _marches.GetCampsInAreaAsync(min, min, max, max, Arg.Any<CancellationToken>()).Returns([]);
+
+        var area = await Handler().Handle(new GetMapAreaQuery(center, center, radius), CancellationToken.None);
+
+        Assert.Equal((min, min, max, max), (area.MinX, area.MinY, area.MaxX, area.MaxY));
+        Assert.Empty(area.Terrain);
+    }
+
     [Fact]
     public async Task Handle_ShouldReject_ARadiusBeyondTheCap()
         => await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
